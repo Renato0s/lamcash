@@ -1,0 +1,43 @@
+/*
+VOICE: спокойный банковский интерфейс, цифры крупно, текст коротко.
+IDEA: приложение банка, в котором живёт ваша финансовая жизнь: карта, лента операций, SMS.
+PICTURE: карта Nova Bank с капиталом и уровнем, график капитала против инфляции и соперника.
+COLOUR and TYPE: графит, мятный акцент «Cash», красный для потерь; Onest, табличные цифры.
+LAYOUT: мобильная колонка 360+, на десктопе 3 колонки: навигация, экран, лента внимания.
+*/
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+  --bg: 11 13 16;
+  --panel: 20 23 28;
+  --panel2: 27 31 38;
+  --line: 40 45 54;
+  --ink: 236 238 241;
+  --mute: 141 148 160;
+  --acc: 54 209 160;
+  --up: 54 209 160;
+  --down: 255 92 92;
+  --warn: 245 184 65;
+}
+body.crisis {
+  --acc: 255 120 96;
+  --panel: 26 20 22;
+}
+* { box-sizing: border-box; min-width: 0; }
+html, body { margin: 0; background: rgb(var(--bg)); color: rgb(var(--ink)); }
+body { font: 15px/1.5 Onest, system-ui, -apple-system, Segoe UI, Roboto, sans-serif; overflow-x: clip; -webkit-font-smoothing: antialiased; }
+.num { font-variant-numeric: tabular-nums; letter-spacing: -0.01em; white-space: nowrap; }
+button, input, select { font: inherit; color: inherit; }
+input, select { font-size: 16px; }
+:focus-visible { outline: 2px solid rgb(var(--acc)); outline-offset: 2px; border-radius: 8px; }
+.scroll-x { overflow-x: auto; scrollbar-width: thin; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.card-shine { background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.10) 45%, transparent 60%); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+.reduced *, .reduced *::before, .reduced *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+input[type=range] { accent-color: rgb(var(--acc)); }
