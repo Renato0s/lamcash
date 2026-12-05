@@ -4,7 +4,7 @@ import { createGame, type NewGameOpts } from '../engine/newGame';
 import { tick } from '../engine/tick';
 import { applyAction, type ActionResult } from '../engine/actions';
 import { EVENT } from '../config/events';
-import { makeSave, writeSlot, readSlot, parseSave, setPref, type SaveFile } from '../persistence/save';
+import { makeSave, writeEmergency, writeSlot, readSlot, parseSave, setPref, type SaveFile } from '../persistence/save';
 import { tr, money } from '../i18n/format';
 import { sound } from '../ui/sound';
 
@@ -198,7 +198,7 @@ export const useGame = create<Store>((set, get) => ({
       if (get().prefs.sound) sound('ach');
     }
     if (hard.includes('marginCall') && get().prefs.haptics) vibrate([80, 60, 80]);
-    if (game.week % 4 === 0) void get().save('auto', 'Автосохранение');
+    scheduleAutosave();
     return merged;
   },
 
@@ -208,6 +208,7 @@ export const useGame = create<Store>((set, get) => ({
     const r = applyAction(game, a);
     if (r.ok) {
       set({ game: r.state, ledger: get().ledger.concat(r.txs) });
+      scheduleAutosave();
       if (r.info && !quiet) get().toast({ title: 'Готово', text: tr(r.info, game.profile), tone: 'info' });
       if (get().prefs.sound && r.txs.length) sound('click');
       if (a.t === 'eventChoose') {
@@ -289,4 +290,26 @@ function notify(s: GameState, txs: Tx[], toast: Store['toast']) {
   for (const { tx, amt } of items) {
     toast({ title: s.banks[0].name, text: `${money(amt, s.profile, { sign: true })} · ${tr(tx.reason, s.profile)}. Баланс ${money(card.bal, s.profile)}`, tone: amt >= 0 ? 'up' : 'down' });
   }
+}
+
+// ───────── автосохранение: после каждого хода и действия, пачкой раз в ~0,8 с; при уходе со страницы — сразу
+let saveTimer: ReturnType<typeof setTimeout> | null = null;
+function scheduleAutosave() {
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(flushAutosave, 800);
+}
+export function flushAutosave() {
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = null;
+  if (useGame.getState().game) void useGame.getState().save('auto', 'Автосохранение');
+}
+function leaving() {
+  if (!saveTimer) return;
+  const { game, ledger } = useGame.getState();
+  if (game) writeEmergency(makeSave(game, ledger, 'Автосохранение'));
+  flushAutosave();
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', leaving);
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && leaving());
 }

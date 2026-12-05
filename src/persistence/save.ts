@@ -152,9 +152,51 @@ export async function writeSlot(slot: string, f: SaveFile) {
   const info: SlotInfo = { slot, label: f.label, week: f.week, savedAt: f.savedAt };
   const next = [...idx.filter((x) => x.slot !== slot), info];
   await rawSet('lamcash:index', JSON.stringify(next));
+  if (slot === 'auto') dropEmergency();
+}
+
+// ── страховка на закрытие вкладки: IndexedDB асинхронна и может не успеть,
+// поэтому снимок синхронно уходит в localStorage; при загрузке берётся более свежая копия
+const EMERGENCY = 'lamcash:emergency';
+type Meta = { label: string; week: number; savedAt: string };
+function emergencyMeta(): Meta | null {
+  try {
+    const m = localStorage.getItem(EMERGENCY + ':meta');
+    return m ? (JSON.parse(m) as Meta) : null;
+  } catch {
+    return null;
+  }
+}
+export function writeEmergency(f: SaveFile) {
+  try {
+    localStorage.setItem(EMERGENCY, JSON.stringify(f));
+    localStorage.setItem(EMERGENCY + ':meta', JSON.stringify({ label: f.label, week: f.week, savedAt: f.savedAt }));
+  } catch {
+    // нет места или localStorage запрещён — остаётся обычное автосохранение
+  }
+}
+function dropEmergency() {
+  try {
+    localStorage.removeItem(EMERGENCY);
+    localStorage.removeItem(EMERGENCY + ':meta');
+  } catch {
+    /* ничего */
+  }
 }
 
 export async function readSlot(slot: string): Promise<SaveFile | null> {
+  if (slot === 'auto') {
+    const em = emergencyMeta();
+    const auto = (await listSlotsRaw()).find((x) => x.slot === 'auto');
+    if (em && (!auto || em.savedAt > auto.savedAt)) {
+      try {
+        const j = localStorage.getItem(EMERGENCY);
+        if (j) return parseSave(j);
+      } catch {
+        /* битая копия — берём обычную */
+      }
+    }
+  }
   let json = await rawGet('lamcash:' + slot);
   if (!json) json = await rawGet('lamcash:' + slot + ':tmp');
   if (!json) return null;
@@ -168,6 +210,14 @@ export async function deleteSlot(slot: string) {
 }
 
 export async function listSlots(): Promise<SlotInfo[]> {
+  const idx = await listSlotsRaw();
+  const em = emergencyMeta();
+  const auto = idx.find((x) => x.slot === 'auto');
+  if (em && (!auto || em.savedAt > auto.savedAt)) return [...idx.filter((x) => x.slot !== 'auto'), { slot: 'auto', ...em }];
+  return idx;
+}
+
+async function listSlotsRaw(): Promise<SlotInfo[]> {
   try {
     const j = await rawGet('lamcash:index');
     return j ? (JSON.parse(j) as SlotInfo[]) : [];

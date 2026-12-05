@@ -39,6 +39,8 @@ export function initPwa() {
     deferred = e as InstallEvent;
     listeners.forEach((f) => f());
   });
+  // просим браузер не вычищать сохранения при нехватке места и в Safari через 7 дней без визитов
+  navigator.storage?.persist?.().catch(() => undefined);
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(() => undefined);
   });
