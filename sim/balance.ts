@@ -17,7 +17,7 @@ type Job = { bot: BotId; seed: number; bg?: string; years: number };
 function jobs(): Job[] {
   const j: Job[] = [];
   for (const bot of BOTS) if (!ONLY || ONLY.has(bot)) for (let i = 0; i < SEEDS; i++) j.push({ bot, seed: 1000 + i * 7919, years: 30 });
-  for (const bg of BGS) for (const bot of ['indexer', 'entrepreneur'] as BotId[]) if (!ONLY) for (let i = 0; i < BG_SEEDS; i++) j.push({ bot, seed: 5000 + i * 104729, bg, years: 20 });
+  for (const bg of BGS) for (const bot of ['indexer', 'entrepreneur'] as BotId[]) if (!ONLY || ONLY.has(bot)) for (let i = 0; i < BG_SEEDS; i++) j.push({ bot, seed: 5000 + i * 104729, bg, years: 20 });
   return j;
 }
 

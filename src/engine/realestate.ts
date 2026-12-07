@@ -6,6 +6,8 @@ import { PROFILES, loc } from '../config/profiles';
 import { isMonthStart, isYearStart } from './calendar';
 import { closeLoan } from './banking';
 import { unlocked } from './valuation';
+import { SHOP_ITEM } from '../config/shop';
+import { shopPrice } from './shop';
 
 /** Недвижимость: дорожает на инфляцию плюс небольшой реальный рост, низкая ликвидность. */
 
@@ -16,6 +18,7 @@ const KIND: Record<Property['kind'], { label: string; area: [number, number]; mu
   r2: { label: '2-комнатная', area: [50, 64], mult: 0.95, yieldG: 0.052, commercial: false },
   retail: { label: 'Стрит-ритейл', area: [40, 90], mult: 1.25, yieldG: 0.095, commercial: true },
   warehouse: { label: 'Склад', area: [200, 500], mult: 0.35, yieldG: 0.11, commercial: true },
+  home: { label: 'Дом', area: [80, 2400], mult: 1, yieldG: 0.04, commercial: false },
 };
 export const DISTRICT: Record<Property['district'], string> = { outskirts: 'Спальный район', midtown: 'Ближе к центру', center: 'Центр' };
 export const PROP_KIND = KIND;
@@ -25,11 +28,14 @@ export function ppm2(s: GameState, district: Property['district'], kind: Propert
   return Math.round(loc(P, PPM2[district]) * KIND[kind].mult * P.city[s.player.city].rent * s.macro.housingIndex);
 }
 
-export function propValue(s: GameState, p: { district: Property['district']; kind: Property['kind']; area: number }): Money {
+export function propValue(s: GameState, p: { district: Property['district']; kind: Property['kind']; area: number; homeId?: string }): Money {
+  if (p.kind === 'home' && p.homeId && SHOP_ITEM[p.homeId]) return shopPrice(s, SHOP_ITEM[p.homeId]);
   return ppm2(s, p.district, p.kind) * p.area;
 }
 
 export function marketRent(s: GameState, p: Property): Money {
+  const h = p.kind === 'home' && p.homeId ? SHOP_ITEM[p.homeId] : undefined;
+  if (h) return Math.round((propValue(s, p) * (h.yieldG ?? 0.04)) / 12);
   const y = KIND[p.kind].yieldG * (p.district === 'outskirts' ? 1.08 : p.district === 'center' ? 0.9 : 1);
   return Math.round((propValue(s, p) * y) / 12);
 }

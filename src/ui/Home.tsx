@@ -9,6 +9,7 @@ import { MENTOR, passiveIncome } from '../engine/scoring';
 import { money, tr, shortDate, pct } from '../i18n/format';
 import { livingCost } from '../engine/player';
 import type { AssetClass, Tx } from '../engine/types';
+import { DreamCard } from './Shop';
 
 const TIER = [
   { name: 'Classic', bg: 'linear-gradient(135deg,#2a2f37,#15181d)', ink: '#e8ebef' },
@@ -123,6 +124,8 @@ export function Home() {
       </div>
 
       <MentorCard />
+
+      <DreamCard compact />
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Card title={<Term id="cashflow">Денежный поток в месяц</Term>} right={<M v={cf.net} sign color />}>

@@ -24,6 +24,14 @@ const st = (s: GameState, k: string) => s.stats[k] ?? 0;
 const active = (s: GameState) => s.businesses.filter((b) => b.stage !== 'closed');
 
 export const ACHIEVEMENTS: AchDef[] = [
+  { id: 'firstCar', title: 'Свои колёса', desc: 'Купить машину в автосалоне', check: (s) => st(s, 'carsBought') >= 1 },
+  { id: 'supercar', title: 'Суперкар', desc: 'Купить Taurion или Cavallo', check: (s) => s.player.items.some((i) => i.model === 'taurion' || i.model === 'cavallo') },
+  { id: 'catalogHome', title: 'Свой дом', desc: 'Купить дом из каталога', check: (s) => st(s, 'homesBought') >= 1 },
+  { id: 'yachtOwner', title: 'Капитан', desc: 'Купить яхту', check: (s) => st(s, 'yachtsBought') >= 1 },
+  { id: 'palace', title: 'Дворец', desc: 'Купить дворец «Империал»', check: (s) => s.properties.some((p) => p.homeId === 'palace') },
+  { id: 'dreamDone', title: 'Мечты сбываются', desc: 'Купить то, что отметили мечтой', check: (s) => st(s, 'dreamsDone') >= 1 },
+  { id: 'promoted', title: 'Повышение', desc: 'Получить первое повышение', check: (s) => st(s, 'promotions') >= 1 },
+  { id: 'careerTop', title: 'Вершина карьеры', desc: 'Дойти до верхней ступени карьерной лестницы', check: (s) => s.player.career.rank >= 5 },
   { id: 'firstSalary', title: 'Первая зарплата', desc: 'Получить зарплату в игре', check: (s) => st(s, 'salaries') >= 1 },
   { id: 'firstDeposit', title: 'Деньги работают', desc: 'Открыть вклад или накопительный счёт', check: (s) => s.accounts.some((a) => a.kind === 'savings' || a.kind === 'deposit') },
   { id: 'firstStock', title: 'Совладелец', desc: 'Купить первую акцию', check: (s) => s.holdings.some((h) => h.kind === 'stock') || st(s, 'trades') > 0 },

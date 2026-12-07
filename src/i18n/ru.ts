@@ -47,6 +47,11 @@ export const RU: Record<string, string> = {
   'tx.propGainTax': 'Налог с продажи: {name}', 'tx.propertyTax': 'Налог на имущество: {name}', 'tx.rentIncome': 'Аренда: {name}', 'tx.propRepair': 'Ремонт квартиры',
   'tx.event': 'Событие: {src}', 'tx.fraud': 'Списание мошенниками', 'tx.pyramidIn': 'Вложение в «Золотой рассвет»', 'tx.pyramidPayout': 'Выплата «Золотого рассвета»',
   'tx.liquidationSale': 'Реализация имущества в банкротстве', 'tx.mentorReward': 'Награда наставника: {task}', 'tx.vacation': 'Отпуск', 'tx.course': 'Курс повышения квалификации',
+  'tx.charter': 'Чартер: {name}', 'tx.upkeep': 'Содержание: {name}', 'tx.homeUpkeep': 'Обслуживание дома: {name}', 'tx.carLoanPayoff': 'Погашение автокредита: {name}',
+  'news.bought': 'Новая покупка: {name}', 'news.promoted': 'Повышение! Новая должность: {title}', 'ms.promoted': 'Повышение: {title}',
+  'ok.homeBought': '{name} теперь ваш. Обслуживание около {monthly} в месяц', 'ok.shopBought': '{name} ваш. Перепродать сейчас можно примерно за {value}, содержание около {monthly} в месяц',
+  'ok.charterOn': 'Яхта сдаётся в чартер: доход идёт с 20-й по 38-ю неделю года', 'ok.charterOff': 'Яхта снова только ваша',
+  'ok.movedIn': 'Вы переехали: {name}', 'ok.promoted': 'Получилось! Новая должность: {title}', 'ok.promoRefused': 'Руководитель отказал. Подтяните навык и попробуйте через полгода',
   'tx.item': 'Покупка: {name}', 'tx.itemSold': 'Продажа: {name}', 'tx.advisor': 'Консультация финансового советника', 'tx.dev': 'Dev: начисление',
 
   // ── новости

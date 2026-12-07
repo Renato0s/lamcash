@@ -9,7 +9,7 @@ import { tr, money } from '../i18n/format';
 import { sound } from '../ui/sound';
 
 export type Auto = 'off' | 'x1' | 'x3' | 'event' | 'month';
-export type Tab = 'home' | 'invest' | 'biz' | 'bank' | 'more';
+export type Tab = 'home' | 'invest' | 'biz' | 'shop' | 'bank' | 'more';
 
 export type Modal =
   | { k: 'stock'; id: string }

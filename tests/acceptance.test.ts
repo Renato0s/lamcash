@@ -104,10 +104,14 @@ describe('приёмка', () => {
     f.state.version = 1;
     delete f.state.market.valueRet;
     for (const c of f.state.companies) { delete c.pl.style; delete c.plPrev.style; }
+    delete f.state.player.career;
+    delete f.state.player.dream;
     const back = parseSave(JSON.stringify(f)).state as GameState;
-    expect(back.version).toBe(2);
+    expect(back.version).toBe(3);
     const next = tick(back).state;
     expect(next.companies.every((c) => Number.isFinite(c.price) && c.price > 0)).toBe(true);
+    expect(next.player.career.rank).toBe(0);
+    expect(next.player.dream).toBeNull();
   });
 
   it('инфляция заметно съедает деньги на карте за 5 лет', () => {

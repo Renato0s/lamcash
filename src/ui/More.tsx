@@ -10,7 +10,8 @@ import { SCENARIOS } from '../config/scenarios';
 import { CRISES, CRISIS } from '../config/crises';
 import { EVENTS } from '../config/events';
 import { PROP_KIND, DISTRICT, marketRent } from '../engine/realestate';
-import { livingCost, age, HOUSING_MULT, OTHER_MULT } from '../engine/player';
+import { livingCost, age, HOUSING_MULT, OTHER_MULT, nextCareerStep, careerStep, weeksToEligible, promotionChance, askChance } from '../engine/player';
+import { LADDERS } from '../config/career';
 import { timeUse } from '../engine/business';
 import { unlocked, breakdown, realNetWorth } from '../engine/valuation';
 import { annuity, compound } from '../engine/money';
@@ -66,9 +67,47 @@ export function More() {
 const LEVEL_NAME = ['', 'Экономно', 'Скромно', 'Комфортно', 'Состоятельно', 'Роскошно'];
 const SKILL_NAME: Record<SkillId, string> = { finance: 'Финансы', sales: 'Продажи', management: 'Управление', it: 'IT', negotiation: 'Переговоры' };
 
+function CareerBox() {
+  const s = useGame((x) => x.game!);
+  const act = useGame((x) => x.act);
+  const p = s.player;
+  if (!p.job || p.retired) return null;
+  const lad = LADDERS[p.background];
+  if (p.background === 'student' && !s.stats.graduated) return <div className="mt-3 rounded-xl bg-panel2 p-3 text-sm text-mute">Карьера начнётся после диплома: с должности «Младший специалист».</div>;
+  const next = nextCareerStep(s);
+  const wait = weeksToEligible(s);
+  const ch = promotionChance(s);
+  const ask = askChance(s);
+  const skill = p.skills[lad.skill];
+  return (
+    <div className="mt-3 rounded-xl bg-panel2 p-3 text-sm">
+      <div className="flex items-center gap-1 overflow-x-auto pb-1">
+        {lad.steps.map((st, i) => (
+          <div key={st.title} className={cx('shrink-0 rounded-lg px-2 py-1 text-[11px]', i === p.career.rank ? 'bg-acc text-black font-semibold' : i < p.career.rank ? 'bg-acc/20' : 'bg-bg text-mute')}>
+            {st.title} <span className="opacity-70">×{String(st.mult).replace('.', ',')}</span>
+          </div>
+        ))}
+      </div>
+      {next ? (
+        <div className="mt-2 space-y-1">
+          <div>Следующая ступень: <b>{next.title}</b>, оклад вырастет на {pct(next.mult / (careerStep(s)?.mult ?? 1) - 1, 0)}.</div>
+          <div className="text-mute">
+            {wait > 0 ? `Право на повышение через ${weeks(wait)}. ` : `Шанс повышения в этом квартале: ${pct(ch, 0)}. `}
+            Решает навык «{SKILL_NAME[lad.skill]}»: у вас {skill.toFixed(1).replace('.', ',')}, для уверенного роста нужно {String(next.need).replace('.', ',')}. Курсы ниже поднимают его на 1.
+          </div>
+          <Btn small kind="soft" disabled={ask <= 0} onClick={() => act({ t: 'askPromotion' })}>Попросить повышение{ask > 0 ? ` · шанс ${pct(ask, 0)}` : ''}</Btn>
+        </div>
+      ) : (
+        <div className="mt-2">Вы на вершине карьерной лестницы.</div>
+      )}
+    </div>
+  );
+}
+
 function Life() {
   const s = useGame((x) => x.game!);
   const act = useGame((x) => x.act);
+  const setTab = useGame((x) => x.setTab);
   const p = s.player;
   const lc = livingCost(s);
   const time = timeUse(s);
@@ -82,7 +121,8 @@ function Life() {
           <Stat label="Зарплата до налога">{p.job ? <M v={Math.round(p.job.monthly * p.job.fte)} /> : '—'}</Stat>
           <Stat label="Время в неделю">{Math.round(time.total)} из 60 ч</Stat>
         </div>
-        {p.job && <div className="text-xs text-mute mt-1">{p.job.employer}. Индексация раз в год, обычно чуть ниже инфляции.</div>}
+        {p.job && <div className="text-xs text-mute mt-1">{p.job.employer}. Индексация раз в год примерно на инфляцию; настоящий рост — через повышения.</div>}
+        <CareerBox />
         <div className="mt-3 flex flex-wrap gap-2">
           {p.job ? (
             <>
@@ -134,19 +174,20 @@ function Life() {
             <Btn small kind="soft" onClick={() => act({ t: 'course', skill: k })}>Курс +1</Btn>
           </div>
         ))}
-        <div className="text-xs text-mute mt-1">Курс стоит {money(Math.round((25_000 / P.ppp) * 100 * s.macro.cpi), s.profile)}. Продажи — выше конверсия, управление — команда работает лучше, переговоры — дешевле покупки бизнеса.</div>
+        <div className="text-xs text-mute mt-1">Курс стоит {money(Math.round((25_000 / P.ppp) * 100 * s.macro.cpi), s.profile)}. Главный навык профессии ускоряет повышения. Продажи — выше конверсия, управление — команда работает лучше, переговоры — дешевле покупки бизнеса и проще просить повышение.</div>
       </Card>
 
       <Card title="Статусные вещи" right="деньги, которые дешевеют">
-        {p.items.map((it) => (
+        {p.items.filter((it) => !it.model).map((it) => (
           <Row key={it.id} l={it.name} sub={`куплено ${dateStr(it.boughtWeek)}`} r={<div className="flex items-center gap-2"><M v={it.value} /><Btn small kind="soft" onClick={() => act({ t: 'sellItem', id: it.id })}>Продать</Btn></div>} />
         ))}
         <div className="mt-2 flex flex-wrap gap-2">
-          {(['car', 'watch', 'art'] as const).map((k) => (
+          {(['watch', 'art'] as const).map((k) => (
             <Btn key={k} small kind="soft" onClick={() => act({ t: 'buyItem', kind: k })}>
-              {k === 'car' ? 'Машина' : k === 'watch' ? 'Часы' : 'Картина'} · {money(itemPrice(k), s.profile, { compact: true })}
+              {k === 'watch' ? 'Часы' : 'Картина'} · {money(itemPrice(k), s.profile, { compact: true })}
             </Btn>
           ))}
+          <Btn small kind="primary" onClick={() => setTab('shop')}>Машины, дома, яхты →</Btn>
         </div>
       </Card>
     </>

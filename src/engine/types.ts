@@ -76,6 +76,10 @@ export interface Player {
   };
   managementBanUntil: Week | null;
   items: StatusItem[];
+  /** Карьерная лестница: ступень и когда на неё поднялся */
+  career: Career;
+  /** Мечта: id из каталога покупок */
+  dream: Id | null;
   /** Сумма, которую игрок внёс на ИИС в текущем году */
   iisYearContrib: Money;
   iisOpenedWeek: Week | null;
@@ -92,10 +96,25 @@ export interface Player {
 
 export interface StatusItem {
   id: Id;
-  kind: 'car' | 'watch' | 'art';
+  kind: 'car' | 'watch' | 'art' | 'yacht';
   name: string;
   value: Money;
   boughtWeek: Week;
+  /** id модели из каталога покупок (config/shop.ts) */
+  model?: Id;
+  /** цена покупки */
+  paid?: Money;
+  /** яхта сдаётся в чартер */
+  charter?: boolean;
+  /** автокредит под залог этой вещи */
+  loanId?: Id;
+}
+
+export interface Career {
+  rank: number;
+  since: Week;
+  /** неделя последней просьбы о повышении */
+  askedWeek: Week | null;
 }
 
 // ───────── макро ─────────
@@ -357,8 +376,10 @@ export interface Listing {
 // ───────── недвижимость ─────────
 export interface Property {
   id: Id;
-  kind: 'studio' | 'r1' | 'r2' | 'retail' | 'warehouse';
+  kind: 'studio' | 'r1' | 'r2' | 'retail' | 'warehouse' | 'home';
   district: 'outskirts' | 'midtown' | 'center';
+  /** для kind 'home': id дома из каталога покупок */
+  homeId?: Id;
   name: string;
   area: number;
   bought: Money;
@@ -434,7 +455,8 @@ export type Effect =
   | { k: 'sellBiz'; mult: number }
   | { k: 'evict' }
   | { k: 'quality'; d: number }
-  | { k: 'propDamage'; amt: Money };
+  | { k: 'propDamage'; amt: Money }
+  | { k: 'sellModel'; model: Id; amt: Money };
 
 export interface EventsState {
   active: ActiveEvent[];
@@ -595,7 +617,12 @@ export type Action =
   | { t: 'lifestyle'; level: number }
   | { t: 'vacation' }
   | { t: 'course'; skill: SkillId }
-  | { t: 'buyItem'; kind: StatusItem['kind'] }
+  | { t: 'buyItem'; kind: 'car' | 'watch' | 'art' }
+  | { t: 'shopBuy'; id: Id; loan?: boolean; down?: Money; months?: number; living?: boolean; bankId?: Id }
+  | { t: 'charter'; id: Id; on: boolean }
+  | { t: 'moveIn'; id: Id }
+  | { t: 'dream'; id: Id | null }
+  | { t: 'askPromotion' }
   | { t: 'sellItem'; id: Id }
   | { t: 'eventChoose'; iid: Id; choice: number }
   | { t: 'autoRules'; rules: AutoRules }

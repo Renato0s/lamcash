@@ -7,6 +7,7 @@ import { cashForecast } from './business';
 import { t } from './ctx';
 import { EVENT } from '../config/events';
 import { PROFILES } from '../config/profiles';
+import { modelOf, homeOf, upkeepMonthly } from './shop';
 
 /** Подушка: сколько месяцев обязательных расходов и платежей покрывают ликвидные деньги. */
 export function cushion(s: GameState): number {
@@ -29,6 +30,16 @@ export function monthlyCashflow(s: GameState): { income: Money; expense: Money; 
   const lc = livingCost(s);
   parts.push({ label: s.player.ownsHome ? 'Коммунальные' : 'Аренда жилья', amt: -lc.housing });
   parts.push({ label: 'Еда, транспорт, связь', amt: -lc.other });
+  let upkeep = 0;
+  for (const it of s.player.items) {
+    const m = modelOf(it);
+    if (m) upkeep += upkeepMonthly(s, m);
+  }
+  for (const p of s.properties) {
+    const h = homeOf(p);
+    if (h) upkeep += upkeepMonthly(s, h);
+  }
+  if (upkeep) parts.push({ label: 'Содержание машин, домов, яхт', amt: -upkeep });
   const pay = monthlyPayments(s);
   if (pay) parts.push({ label: 'Платежи по кредитам', amt: -pay });
   if (s.bankruptcy) parts.push({ label: 'Реструктуризация', amt: -s.bankruptcy.monthly });

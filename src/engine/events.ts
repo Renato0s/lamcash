@@ -5,7 +5,7 @@ import { rng } from './rng';
 import type { ActiveEvent, Business, Effect, GameState } from './types';
 import { EVENTS, EVENT, EventDef, Params } from '../config/events';
 import { DIFFICULTY } from '../config/profiles';
-import { payFromCard } from './banking';
+import { payFromCard, closeLoan } from './banking';
 import { bizValuation, closeBusiness } from './business';
 import { clamp } from './money';
 import { TEMPLATE } from '../config/businesses';
@@ -237,6 +237,18 @@ export function applyEffects(c: Ctx, effects: Effect[], businessId: string | und
       case 'propDamage': {
         const short = payFromCard(c, e.amt, 'property', t('tx.propRepair'));
         if (short > 0) s.stats.livingArrears = (s.stats.livingArrears ?? 0) + short;
+        break;
+      }
+      case 'sellModel': {
+        const it = s.player.items.find((x) => x.model === e.model);
+        if (!it) break;
+        flow(c, card(s).id, e.amt, 'trade', t('tx.itemSold', { name: it.name }), 'Коллекционер', it.id);
+        const l = it.loanId ? s.loans.find((x) => x.id === it.loanId && !x.closed) : undefined;
+        if (l) {
+          flow(c, card(s).id, -(l.balance + Math.round(l.accrued)), 'loan', t('tx.carLoanPayoff', { name: it.name }), '', l.id);
+          closeLoan(c, l);
+        }
+        s.player.items = s.player.items.filter((x) => x !== it);
         break;
       }
     }

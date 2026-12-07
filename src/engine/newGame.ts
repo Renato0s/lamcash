@@ -7,8 +7,9 @@ import { phaseLen } from './macro';
 import { nextMeeting } from './calendar';
 import { salaryFor } from './player';
 import { breakdown } from './valuation';
+import { creditScore } from './banking';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 export interface NewGameOpts {
   name: string;
@@ -103,6 +104,8 @@ export function createGame(o: NewGameOpts): GameState {
       },
       managementBanUntil: null,
       items: [],
+      career: { rank: 0, since: 0, askedWeek: null },
+      dream: null,
       iisYearContrib: 0,
       iisOpenedWeek: null,
       deductionPending: 0,
@@ -190,6 +193,7 @@ export function createGame(o: NewGameOpts): GameState {
 
   // ── работа и стартовые деньги
   s.player.job = { title: bg.job, employer: r.pick(P.employers), monthly: salaryFor(s), fte: 1, hiredWeek: -52, lastIndexWeek: 0 };
+  s.player.credit.score = creditScore(s);
   const start = Math.round((o.startCapital ?? P.startCapital) * 100);
   const cardAcc: Account = { id: 'a1', kind: 'card', cur: P.cur, bal: start, name: 'Карта ' + P.bankNames[0], bankId: 'bank0', opened: 0, accrued: 0 };
   s.accounts.push(cardAcc);

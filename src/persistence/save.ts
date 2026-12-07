@@ -112,6 +112,13 @@ const MIGRATIONS: Record<number, (s: Record<string, unknown>) => Record<string, 
     }
     return st;
   },
+  // 2 → 3: карьерная лестница и мечта; машины, дома и яхты из каталога
+  2: (st) => {
+    const s = st as unknown as GameState;
+    s.player.career = s.player.career ?? { rank: 0, since: s.week, askedWeek: null };
+    s.player.dream = s.player.dream ?? null;
+    return st;
+  },
 };
 
 export function migrate(f: SaveFile): SaveFile {

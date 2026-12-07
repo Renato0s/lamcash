@@ -12,7 +12,9 @@ import { openBusiness, startCost, makeEmployee, closeBusiness, applyListingIssue
 import { fire, resolve } from './events';
 import { fileBankruptcy } from './bankruptcy';
 import { propName, propValue } from './realestate';
-import { livingCost } from './player';
+import { livingCost, askChance, promote, nextCareerStep } from './player';
+import { SHOP_ITEM, shopTitle } from '../config/shop';
+import { shopPrice, upkeepMonthly } from './shop';
 import { unlocked, levelIndex, liquid } from './valuation';
 import { PROFILE_TAX } from './tax';
 import { annuity } from './money';
@@ -623,7 +625,10 @@ function run(c: Ctx, a: Action): T | null {
       s.properties.push(p);
       s.stats['propBought_' + id] = s.week;
       s.propertyOffers = s.propertyOffers.filter((x) => x !== o);
-      if (a.living) s.player.ownsHome = true;
+      if (a.living) {
+        for (const q of s.properties) if (q.living && q !== p) { q.living = false; q.vacantSince = s.week; }
+        s.player.ownsHome = true;
+      }
       s.stats.propsBought = (s.stats.propsBought ?? 0) + 1;
       return null;
     }
@@ -709,9 +714,120 @@ function run(c: Ctx, a: Action): T | null {
     case 'sellItem': {
       const it = s.player.items.find((x) => x.id === a.id);
       if (!it) no('Вещь не найдена');
-      flow(c, cd.id, Math.round(it!.value * 0.9), 'trade', t('tx.itemSold', { name: it!.name }), 'Покупатель', it!.id);
+      const price = Math.round(it!.value * (it!.model ? 0.97 : 0.9));
+      flow(c, cd.id, price, 'trade', t('tx.itemSold', { name: it!.name }), it!.model ? 'Покупатель через салон' : 'Покупатель', it!.id);
+      const l = it!.loanId ? s.loans.find((x) => x.id === it!.loanId && !x.closed) : undefined;
+      if (l) {
+        const pay = l.balance + Math.round(l.accrued);
+        flow(c, cd.id, -pay, 'loan', t('tx.carLoanPayoff', { name: it!.name }), bankName(s, l.bankId), l.id);
+        closeLoan(c, l);
+      }
       s.player.items = s.player.items.filter((x) => x !== it);
+      if (s.player.dream === it!.model) s.player.dream = null;
       return null;
+    }
+
+    // ───────── покупки из каталога ─────────
+    case 'shopBuy': {
+      const x = SHOP_ITEM[a.id];
+      if (!x) no('Нет такой модели');
+      const price = shopPrice(s, x!);
+      if (x!.cat === 'home') {
+        const fees = Math.round(price * 0.01);
+        const id = newId(s, 'p');
+        let mortgageId: string | null = null;
+        if (a.loan) {
+          const down = a.down ?? Math.round(price * 0.2);
+          if (down < price * 0.2) no('Первый взнос не меньше 20%');
+          const principal = price - down;
+          const bankId = a.bankId ?? CARD_BANK;
+          const months = a.months ?? 240;
+          if (months < 12 || months > 360) no('Срок ипотеки от 1 до 30 лет');
+          const ap = approve(s, 'mortgage', principal, months, bankId);
+          if (!ap.ok) no('Отказ в ипотеке: ' + ap.reason);
+          need(c, cd.id, down + fees);
+          mortgageId = issueLoan(c, 'mortgage', bankId, principal, months, cd.id, undefined, id).id;
+        } else need(c, cd.id, price + fees);
+        const name = shopTitle(x!);
+        flow(c, cd.id, -price, 'trade', t('tx.propBought', { name }), 'Продавец', id);
+        flow(c, cd.id, -fees, 'fee', t('tx.propFees'), 'Росреестр и нотариус', id);
+        if (a.living) for (const q of s.properties) if (q.living) { q.living = false; q.vacantSince = s.week; }
+        const area = Number((x!.specs[0].match(/\d+/) ?? ['100'])[0]);
+        const p: Property = {
+          id, kind: 'home', homeId: x!.id, district: 'midtown', name, area, bought: price, value: price,
+          living: !!a.living, tenant: null, vacantSince: s.week, mortgageId, businessId: null, sale: null,
+        };
+        s.properties.push(p);
+        s.stats['propBought_' + id] = s.week;
+        s.stats.propsBought = (s.stats.propsBought ?? 0) + 1;
+        s.stats.homesBought = (s.stats.homesBought ?? 0) + 1;
+        if (a.living) s.player.ownsHome = true;
+        if (s.player.dream === x!.id) { s.player.dream = null; s.stats.dreamsDone = (s.stats.dreamsDone ?? 0) + 1; }
+        news(c, 'player', 'news.bought', { name }, id);
+        return t('ok.homeBought', { name, monthly: Math.round(upkeepMonthly(s, x!) / 100) });
+      }
+      // машина или яхта
+      const id = newId(s, 'i');
+      let loanId: string | undefined;
+      if (a.loan) {
+        if (x!.cat !== 'car') no('Яхты в кредит банки не финансируют');
+        const down = a.down ?? Math.round(price * 0.2);
+        if (down < price * 0.2) no('Первый взнос не меньше 20%');
+        const months = a.months ?? 60;
+        if (months < 12 || months > 84) no('Автокредит от 1 года до 7 лет');
+        const bankId = a.bankId ?? CARD_BANK;
+        const ap = approve(s, 'consumer', price - down, months, bankId);
+        if (!ap.ok) no('Отказ в автокредите: ' + ap.reason);
+        need(c, cd.id, down);
+        loanId = issueLoan(c, 'consumer', bankId, price - down, months, cd.id, undefined, id).id;
+      } else need(c, cd.id, price);
+      const name = shopTitle(x!);
+      flow(c, cd.id, -price, 'living', t('tx.item', { name }), x!.cat === 'yacht' ? 'Верфь' : 'Автосалон', id);
+      const it: StatusItem = { id, kind: x!.cat === 'yacht' ? 'yacht' : 'car', name, value: Math.round(price * (1 - x!.hit)), boughtWeek: s.week, model: x!.id, paid: price, loanId };
+      s.player.items.push(it);
+      s.stats.items = (s.stats.items ?? 0) + 1;
+      if (x!.cat === 'car') s.stats.carsBought = (s.stats.carsBought ?? 0) + 1;
+      else s.stats.yachtsBought = (s.stats.yachtsBought ?? 0) + 1;
+      if (s.player.dream === x!.id) { s.player.dream = null; s.stats.dreamsDone = (s.stats.dreamsDone ?? 0) + 1; }
+      news(c, 'player', 'news.bought', { name }, id);
+      return t('ok.shopBought', { name, value: Math.round(it.value / 100), monthly: Math.round(upkeepMonthly(s, x!) / 100) });
+    }
+    case 'charter': {
+      const it = s.player.items.find((x) => x.id === a.id);
+      if (!it || it.kind !== 'yacht') no('Яхта не найдена');
+      it!.charter = a.on;
+      return t(a.on ? 'ok.charterOn' : 'ok.charterOff');
+    }
+    case 'moveIn': {
+      const p = s.properties.find((x) => x.id === a.id);
+      if (!p) no('Объект не найден');
+      if (['retail', 'warehouse'].includes(p!.kind)) no('В коммерческом помещении жить нельзя');
+      if (p!.tenant) no('Сейчас там живёт арендатор: договор до ' + Math.ceil((p!.tenant!.until - s.week) / 4) + ' мес.');
+      if (p!.sale) no('Объект выставлен на продажу');
+      for (const q of s.properties) if (q.living && q !== p) { q.living = false; q.vacantSince = s.week; }
+      p!.living = true;
+      p!.vacantSince = null;
+      s.player.ownsHome = true;
+      return t('ok.movedIn', { name: p!.name });
+    }
+    case 'dream': {
+      if (a.id !== null && !SHOP_ITEM[a.id]) no('Нет такой модели');
+      s.player.dream = a.id;
+      return null;
+    }
+    case 'askPromotion': {
+      const next = nextCareerStep(s);
+      if (!next) no('Вы уже на вершине карьерной лестницы');
+      const ch = askChance(s);
+      if (ch <= 0) no(s.player.career.askedWeek !== null && s.week - s.player.career.askedWeek < 26 ? 'Просить повышение можно раз в полгода' : 'Пока рано: руководство ждёт больше опыта на текущей должности');
+      s.player.career.askedWeek = s.week;
+      const r = rng(s.seed, s.week, 'askpromo');
+      if (r.chance(ch)) {
+        promote(c);
+        return t('ok.promoted', { title: next!.title });
+      }
+      s.player.stress = Math.min(100, s.player.stress + 8);
+      return t('ok.promoRefused');
     }
 
     // ───────── прочее ─────────

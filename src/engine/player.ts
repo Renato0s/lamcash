@@ -8,6 +8,8 @@ import { clamp } from './money';
 import { incomeTaxFor } from './tax';
 import { payFromCard } from './banking';
 import { timeUse } from './business';
+import { LADDERS } from '../config/career';
+import { comfortRelief } from './shop';
 
 /** Личные финансы: зарплата, обязательные расходы, налоги, стресс, навыки, работа, возраст. */
 
@@ -61,6 +63,7 @@ export function stepPlayer(c: Ctx) {
     p.baseHousing = Math.round(P.expenses.office * P.housingShare.office * city.rent * 100 * 0.85);
     p.baseOther = Math.round(P.expenses.office * (1 - P.housingShare.office) * city.costs * 100 * 0.85);
     p.housingCpi = s.macro.cpi;
+    p.career = { rank: 0, since: s.week, askedWeek: null };
     if (p.job) {
       p.job = { ...p.job, title: 'Младший специалист', monthly: Math.max(p.job.monthly, salaryFor(s, 'office')), hiredWeek: s.week, lastIndexWeek: s.week };
     }
@@ -72,9 +75,12 @@ export function stepPlayer(c: Ctx) {
   // поиск работы
   if (p.jobSearch && s.week >= p.jobSearch.untilWeek) {
     // выпускник студенческой предыстории ищет работу уже как младший специалист
+    // опыт не пропадает: новая работа на той же ступени карьеры
     const grad = p.background === 'student' && s.stats.graduated;
-    const sal = Math.round((grad ? salaryFor(s, 'office') : salaryFor(s)) * (1 + Math.max(0, avgSkill(s) - 3) * 0.03));
-    p.job = { title: grad ? 'Младший специалист' : bg.job, employer: r.pick(P.employers), monthly: sal, fte: p.jobSearch.fte, hiredWeek: s.week, lastIndexWeek: s.week };
+    const step = careerStep(s);
+    const base = grad ? salaryFor(s, 'office') : salaryFor(s);
+    const sal = Math.round(base * (step?.mult ?? 1) * (1 + Math.max(0, avgSkill(s) - 3) * 0.03));
+    p.job = { title: step && (grad || p.background !== 'student') ? step.title : bg.job, employer: r.pick(P.employers), monthly: sal, fte: p.jobSearch.fte, hiredWeek: s.week, lastIndexWeek: s.week };
     p.jobSearch = null;
     news(c, 'player', 'news.jobFound', { employer: p.job.employer });
     c.stops.add('milestone');
@@ -150,6 +156,12 @@ export function stepPlayer(c: Ctx) {
     }
   }
 
+  // карьера: раз в квартал шанс повышения
+  if (s.week % 13 === 0) {
+    const ch = promotionChance(s);
+    if (ch > 0 && r.chance(ch)) promote(c);
+  }
+
   // время и стресс
   const time = timeUse(s);
   const vacation = s.week < p.vacationUntil;
@@ -159,6 +171,7 @@ export function stepPlayer(c: Ctx) {
   d += s.businesses.filter((b) => b.stage === 'distress').length * 2;
   d += (s.stats.livingArrears ?? 0) > 0 ? 2 : 0;
   d -= (p.livingLevel - 2) * 0.35;
+  d -= comfortRelief(s);
   if (vacation) d = -8;
   if (!p.job && !p.jobSearch && s.businesses.every((b) => b.stage === 'closed') && !p.retired) d += 0.5;
   p.stress = clamp(p.stress + d * (d > 0 ? bg.stressMult : 1), 0, 100);
@@ -185,9 +198,74 @@ export function stepPlayer(c: Ctx) {
   }
   if (p.job && p.background === 'programmer') grow('it', 0.2);
   if (p.job) grow('management', 0.1);
+  // опыт на работе понемногу растит главный навык профессии
+  if (p.job && careerOpen(s)) grow(LADDERS[p.background].skill, 0.15);
 }
 
 export function avgSkill(s: GameState): number {
   const v = Object.values(s.player.skills);
   return v.reduce((a, b) => a + b, 0) / v.length;
+}
+
+/** Можно ли вообще расти по карьере сейчас */
+function careerOpen(s: GameState): boolean {
+  const p = s.player;
+  if (!p.job || p.retired) return false;
+  if (p.background === 'student' && !s.stats.graduated) return false;
+  return true;
+}
+
+export function careerStep(s: GameState, rank = s.player.career.rank) {
+  return LADDERS[s.player.background].steps[rank] ?? null;
+}
+export function nextCareerStep(s: GameState) {
+  return LADDERS[s.player.background].steps[s.player.career.rank + 1] ?? null;
+}
+
+/** Недель до права на повышение (0 — уже можно) */
+export function weeksToEligible(s: GameState): number {
+  const next = nextCareerStep(s);
+  if (!next) return Infinity;
+  return Math.max(0, Math.round(s.player.career.since + next.years * 52 - s.week));
+}
+
+/** Шанс повышения за квартал */
+export function promotionChance(s: GameState): number {
+  const p = s.player;
+  const next = nextCareerStep(s);
+  if (!next || !careerOpen(s) || weeksToEligible(s) > 0) return 0;
+  const skill = p.skills[LADDERS[p.background].skill];
+  let ch = clamp(0.15 + 0.1 * (skill - next.need), 0.01, 0.5);
+  if (p.job!.fte === 0.5) ch *= 0.4;
+  if (s.macro.hidden.phase === 'crisis') ch *= 0.4;
+  if (p.stress > 75) ch *= 0.5;
+  return ch;
+}
+
+/** Шанс, если попросить повышение самому (раз в полгода, можно чуть раньше срока) */
+export function askChance(s: GameState): number {
+  const p = s.player;
+  const next = nextCareerStep(s);
+  if (!next || !careerOpen(s)) return 0;
+  if (p.career.askedWeek !== null && s.week - p.career.askedWeek < 26) return 0;
+  const early = weeksToEligible(s);
+  if (early > next.years * 52 * 0.4) return 0;
+  const skill = p.skills[LADDERS[p.background].skill];
+  let ch = clamp(0.3 + 0.1 * (skill - next.need) + (p.skills.negotiation - 2) * 0.03 - (early > 0 ? 0.15 : 0), 0.03, 0.75);
+  if (s.macro.hidden.phase === 'crisis') ch *= 0.5;
+  return ch;
+}
+
+export function promote(c: Ctx) {
+  const s = c.s;
+  const p = s.player;
+  const cur = careerStep(s);
+  const next = nextCareerStep(s);
+  if (!cur || !next || !p.job) return;
+  p.job = { ...p.job, title: next.title, monthly: Math.round((p.job.monthly * next.mult) / cur.mult) };
+  p.career = { rank: p.career.rank + 1, since: s.week, askedWeek: p.career.askedWeek };
+  s.stats.promotions = (s.stats.promotions ?? 0) + 1;
+  news(c, 'player', 'news.promoted', { title: next.title });
+  c.milestones.push(t('ms.promoted', { title: next.title }));
+  c.stops.add('milestone');
 }

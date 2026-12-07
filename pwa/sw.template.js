@@ -30,7 +30,7 @@ self.addEventListener('fetch', (e) => {
     );
     return;
   }
-  const immutable = url.pathname.includes('/assets/') || url.host === 'fonts.gstatic.com' || url.host === 'fonts.googleapis.com' || url.pathname.includes('/icons/');
+  const immutable = url.pathname.includes('/assets/') || url.host === 'fonts.gstatic.com' || url.host === 'fonts.googleapis.com' || url.pathname.includes('/icons/') || url.pathname.includes('/shop/');
   if (!immutable) return;
   e.respondWith(
     caches.match(req).then(

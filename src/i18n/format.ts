@@ -47,6 +47,11 @@ export function weeks(n: number): string {
 
 const MONEY_KEYS = new Set(['amt', 'price', 'payment', 'reserve', 'cash', 'fee', 'value', 'salary', 'cost', 'lost', 'monthly']);
 
+const KIND_RU: Record<string, string> = {
+  consumer: 'потребительский', card: 'кредитная карта', mortgage: 'ипотека', business: 'бизнес', micro: 'микрозайм',
+  stock: 'акции', bond: 'облигации', fund: 'фонд', gold: 'золото', crypto: 'криптовалюта', p2p: 'P2P-займ', venture: 'венчур',
+};
+
 export function tr(x: T | string, p: ProfileId = 'RUB'): string {
   if (typeof x === 'string') return x;
   let tpl = RU[x.key];
@@ -60,6 +65,7 @@ export function tr(x: T | string, p: ProfileId = 'RUB'): string {
     if (v === undefined) return '';
     if (typeof v === 'number' && MONEY_KEYS.has(k)) return moneyMajor(v, p);
     if (typeof v === 'string' && RU[v] !== undefined) return tr({ key: v, p: params }, p);
+    if (k === 'kind' && typeof v === 'string' && KIND_RU[v]) return KIND_RU[v];
     return String(v);
   });
 }

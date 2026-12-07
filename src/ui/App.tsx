@@ -9,6 +9,7 @@ import { Invest } from './Invest';
 import { Business } from './Business';
 import { Bank } from './Bank';
 import { More } from './More';
+import { Shop } from './Shop';
 import { Modals } from './Modals';
 import { getPref } from '../persistence/save';
 import { CRISIS } from '../config/crises';
@@ -18,6 +19,7 @@ const TABS: [Tab, string, string][] = [
   ['home', 'Главная', 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z'],
   ['invest', 'Инвестиции', 'M4 19V5m0 14h16M8 15l4-4 3 3 5-6'],
   ['biz', 'Бизнес', 'M4 8h16v11H4zM9 8V5h6v3M4 13h16'],
+  ['shop', 'Покупки', 'M5 13l1.6-4.8A2 2 0 0 1 8.5 7h7a2 2 0 0 1 1.9 1.2L19 13m-14 0h14v4a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-1H8v1a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1zm2.5 2h.01m9 0h.01'],
   ['bank', 'Банк', 'M3 10l9-6 9 6M5 10v8m4-8v8m6-8v8m4-8v8M3 20h18'],
   ['more', 'Ещё', 'M5 12h.01M12 12h.01M19 12h.01'],
 ];
@@ -118,6 +120,7 @@ function Shell() {
               {tab === 'home' && <Home />}
               {tab === 'invest' && <Invest />}
               {tab === 'biz' && <Business />}
+              {tab === 'shop' && <Shop />}
               {tab === 'bank' && <Bank />}
               {tab === 'more' && <More />}
             </motion.div>
@@ -133,7 +136,7 @@ function Shell() {
 
       <TimeBar />
       {/* нижняя навигация на мобильном */}
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 grid grid-cols-5 border-t border-line bg-bg/95 backdrop-blur pb-[env(safe-area-inset-bottom)]">
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 grid grid-cols-6 border-t border-line bg-bg/95 backdrop-blur pb-[env(safe-area-inset-bottom)]">
         {TABS.map(([k, l, d]) => (
           <button key={k} onClick={() => setTab(k)} className={cx('flex flex-col items-center gap-0.5 py-2 min-h-[56px] text-[11px]', tab === k ? 'text-acc' : 'text-mute')}>
             <Icon d={d} />

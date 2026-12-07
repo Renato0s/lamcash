@@ -3,6 +3,7 @@ import { makeCtx, t } from './ctx';
 import { stepMacro, crisisDrift } from './macro';
 import { stepMarket, checkMargin, holdingPrice } from './market';
 import { stepPlayer } from './player';
+import { stepShop } from './shop';
 import { stepBusinesses, stepListings, bizValuation } from './business';
 import { stepBanking } from './banking';
 import { stepRealEstate } from './realestate';
@@ -90,6 +91,7 @@ const REVAL_LABEL: Record<AssetClass, string> = {
 function depreciateItems(s: GameState) {
   if (s.week % 4 !== 0) return;
   for (const it of s.player.items) {
+    if (it.model) continue; // вещи из каталога переоценивает stepShop
     const k = it.kind === 'car' ? Math.pow(0.85, 4 / 52) : it.kind === 'watch' ? Math.pow(1 + s.macro.inflationYoY * 0.8, 4 / 52) : Math.pow(1.02, 4 / 52) * (1 + (((s.week * 7919 + it.boughtWeek) % 13) - 6) / 200);
     it.value = Math.round(it.value * k);
   }
@@ -118,6 +120,7 @@ export function tick(prev: GameState, opts: TickOpts = {}): TickResult {
   checkMargin(c);
   stepPlayer(c);
   depreciateItems(s);
+  stepShop(c);
   if (!s.gameOver) {
     stepBusinesses(c);
     stepListings(c);

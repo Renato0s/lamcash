@@ -293,6 +293,42 @@ export const EVENTS: EventDef[] = [
     title: 'Премия', text: 'По итогам работы вам выплатили премию в половину оклада.',
     choices: [{ label: 'Отлично', fx: (s) => [{ k: 'money', amt: Math.round(salary(s) * 0.5 * 0.87) }, { k: 'stress', d: -4 }] }], cautious: 0,
   },
+  // ───────── покупки ─────────
+  {
+    id: 'collector', scope: 'personal', severity: 'major', p: 0.01, cooldown: 78, cond: (s) => s.player.items.some((i) => i.model === 'zarya'),
+    title: 'Коллекционер хочет вашу «Зарю»', text: 'Собиратель советских машин предлагает {price} — заметно дороже рынка. Такие предложения бывают нечасто.',
+    params: (r, s) => ({ price: Math.round((s.player.items.find((i) => i.model === 'zarya')?.value ?? 0) * r.range(1.4, 1.8)) }),
+    choices: [
+      { label: 'Продать', fx: (s, p) => [{ k: 'sellModel', model: 'zarya', amt: Number(p.price) }, { k: 'stress', d: -2 }] },
+      { label: 'Оставить себе', fx: () => [] },
+    ], cautious: 1,
+  },
+  {
+    id: 'yachtStorm', scope: 'personal', severity: 'minor', p: 0.01, cooldown: 52, cond: (s) => s.player.items.some((i) => i.kind === 'yacht'),
+    title: 'Шторм в марине', text: 'Яхту побило о причал. Ремонт корпуса обойдётся в {cost}.',
+    params: (r, s) => ({ cost: Math.round((s.player.items.find((i) => i.kind === 'yacht')?.value ?? 0) * r.range(0.01, 0.03)) }),
+    choices: [{ label: 'Отремонтировать', fx: (s, p) => [{ k: 'money', amt: -Number(p.cost) }, { k: 'stress', d: 4 }] }], cautious: 0,
+  },
+  {
+    id: 'carShoot', scope: 'personal', severity: 'major', p: 0.008, cooldown: 78, cond: (s) => s.player.items.some((i) => ['stahl', 'taurion', 'cavallo', 'ironhorse'].includes(i.model ?? '')),
+    title: 'Машину просят для клипа', text: 'Музыкант хочет снять вашу машину в клипе и заплатит {amt}. Водить будет каскадёр.',
+    params: (r, s) => ({ amt: L(s, r.range(150_000, 400_000)) }),
+    choices: [
+      { label: 'Согласиться', hint: 'Каскадёры бывают неаккуратны', fx: (s, p) => [{ k: 'money', amt: Number(p.amt) }],
+        delayed: (s, p) => [{ in: 2, p: 0.25, fx: [{ k: 'money', amt: -Math.round(Number(p.amt) * 1.5) }, { k: 'stress', d: 6 }] }] },
+      { label: 'Отказаться', fx: () => [] },
+    ], cautious: 1,
+  },
+  {
+    id: 'reception', scope: 'personal', severity: 'major', p: 0.01, cooldown: 52,
+    cond: (s) => s.properties.some((p) => p.living && p.kind === 'home' && ['terrace', 'villa', 'penthouse', 'mansion', 'palace'].includes(p.homeId ?? '')),
+    title: 'Устроить приём дома?', text: 'Знакомые намекают, что пора позвать гостей в новый дом. Ужин с кейтерингом обойдётся в {cost}. Полезные знакомства помогают в переговорах и карьере.',
+    params: (r, s) => ({ cost: L(s, r.range(150_000, 350_000)) }),
+    choices: [
+      { label: 'Устроить приём', fx: (s, p) => [{ k: 'money', amt: -Number(p.cost) }, { k: 'skill', skill: 'negotiation', d: 0.7 }, { k: 'skill', skill: 'management', d: 0.4 }, { k: 'stress', d: -6 }] },
+      { label: 'Не сейчас', fx: () => [] },
+    ], cautious: 1,
+  },
   {
     id: 'burnoutWarn', scope: 'personal', severity: 'major', p: 0.2, cooldown: 26, cond: (s) => s.player.stress > 72,
     title: 'Вы на грани выгорания', text: 'Сон хуже, решения даются тяжелее. Отпуск стоит {cost}.',

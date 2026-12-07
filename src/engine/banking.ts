@@ -70,7 +70,13 @@ export function dti(s: GameState, extraPayment = 0): number {
 
 export function creditScore(s: GameState): number {
   const c = s.player.credit;
-  if (c.firstCreditWeek === null && c.onTime === 0) return c.badUntil && s.week < c.badUntil ? 420 : 560;
+  if (c.firstCreditWeek === null && c.onTime === 0) {
+    if (c.badUntil && s.week < c.badUntil) return 420;
+    // без кредитной истории банк смотрит на работу: стабильная зарплата — уже аргумент
+    const j = s.player.job;
+    if (!j || s.player.background === 'student' && !s.stats.graduated) return 560;
+    return s.week - j.hiredWeek >= 26 || j.hiredWeek < 0 ? 650 : 610;
+  }
   let sc = 640;
   sc += Math.min(70, ((s.week - (c.firstCreditWeek ?? s.week)) / 52) * 15);
   sc += Math.min(70, c.onTime * 1.2);
