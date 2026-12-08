@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Action, GameState, StopReason, Tx, WeekReport } from '../engine/types';
+import type { Action, GameState, StopReason, TickResult, Tx, WeekReport } from '../engine/types';
 import { createGame, type NewGameOpts } from '../engine/newGame';
 import { tick } from '../engine/tick';
 import { applyAction, type ActionResult } from '../engine/actions';
@@ -7,9 +7,13 @@ import { EVENT } from '../config/events';
 import { makeSave, writeEmergency, writeSlot, readSlot, parseSave, setPref, type SaveFile } from '../persistence/save';
 import { tr, money } from '../i18n/format';
 import { sound } from '../ui/sound';
+import { recordIds } from '../engine/ctx';
+import { breakdown } from '../engine/valuation';
+import { forkCandidate, worldOf, personalOf, eventHint, type Fork } from '../engine/forks';
+import { ForkRunner } from './forkRunner';
 
 export type Auto = 'off' | 'x1' | 'x3' | 'event' | 'month';
-export type Tab = 'home' | 'invest' | 'biz' | 'shop' | 'bank' | 'more';
+export type Tab = 'home' | 'invest' | 'biz' | 'shop' | 'bank' | 'more'; // 'shop' открывается из «Ещё», в нижнем меню его нет
 
 export type Modal =
   | { k: 'stock'; id: string }
@@ -54,6 +58,8 @@ interface Store {
   seenReviews: number;
   seenYears: number;
   tickMs: number;
+  /** «Параллельный ты»: развилки и их ветки (считаются в воркере) */
+  forks: Fork[];
   newGame: (o: NewGameOpts) => void;
   loadFile: (f: SaveFile) => void;
   loadSlot: (slot: string) => Promise<boolean>;
@@ -73,6 +79,8 @@ interface Store {
 }
 
 let toastId = 1;
+const runner = new ForkRunner();
+runner.onChange = (forks) => useGame.setState({ forks });
 
 function compact(ledger: Tx[], old: Record<string, number>, week: number) {
   // журнал: подробно за 2 года, старше — помесячные суммы по видам операций
@@ -105,14 +113,17 @@ export const useGame = create<Store>((set, get) => ({
   seenReviews: 0,
   seenYears: 0,
   tickMs: 0,
+  forks: [],
 
   newGame: (o) => {
     const game = createGame(o);
+    runner.reset([]);
     set({ game, ledger: [], ledgerOld: {}, report: null, reports: [], auto: 'off', tab: 'home', modal: null, seenReviews: 0, seenYears: 0 });
     void get().save('auto', 'Автосохранение');
   },
 
   loadFile: (f) => {
+    runner.reset(f.forks ?? []);
     set({ game: f.state, ledger: f.ledger ?? [], ledgerOld: {}, report: null, reports: [], auto: 'off', tab: 'home', modal: null, seenReviews: f.state.reviews.length, seenYears: f.state.yearReports.length });
   },
 
@@ -142,7 +153,7 @@ export const useGame = create<Store>((set, get) => ({
     const { game, ledger } = get();
     if (!game) return;
     try {
-      await writeSlot(slot, makeSave(game, ledger, label ?? `${game.player.name}, неделя ${game.week}`));
+      await writeSlot(slot, makeSave(game, ledger, label ?? `${game.player.name}, неделя ${game.week}`, get().forks));
     } catch (e) {
       get().toast({ title: 'Не удалось сохранить', text: String((e as Error).message), tone: 'warn' });
     }
@@ -150,7 +161,7 @@ export const useGame = create<Store>((set, get) => ({
 
   exportText: () => {
     const { game, ledger } = get();
-    return game ? JSON.stringify(makeSave(game, ledger, 'Экспорт')) : '';
+    return game ? JSON.stringify(makeSave(game, ledger, 'Экспорт', get().forks)) : '';
   },
 
   step: (n = 1) => {
@@ -167,7 +178,9 @@ export const useGame = create<Store>((set, get) => ({
     const allReports: WeekReport[] = [];
     let newTx: Tx[] = [];
     for (let i = 0; i < n; i++) {
-      const r = tick(game, { checkInvariants: import.meta.env.DEV });
+      const before: GameState = game;
+      const { out: r, ids } = recordIds((): TickResult => tick(before, { checkInvariants: import.meta.env.DEV }));
+      if (runner.wanted) runner.push({ t: 'tick', world: worldOf(before), ids, mainNw: r.report.nwEnd });
       game = r.state;
       newTx = newTx.concat(r.txs);
       last = r.report;
@@ -205,8 +218,12 @@ export const useGame = create<Store>((set, get) => ({
   act: (a, quiet) => {
     const { game } = get();
     if (!game) return { ok: false, state: game!, txs: [], error: 'Нет игры' };
-    const r = applyAction(game, a);
+    const { out: r, ids } = recordIds(() => applyAction(game, a));
     if (r.ok) {
+      // развилка: крупное решение запоминается вместе с состоянием до него, двойник повторяет остальные ходы
+      const cand = a.t === 'dev' ? null : forkCandidate(game, a, r.state);
+      if (cand || runner.wanted)
+        runner.push({ t: 'act', world: worldOf(game), action: a, ids, hint: eventHint(game, a), open: cand ? { cand, personal: personalOf(game), mainNw: breakdown(r.state).nw } : undefined });
       set({ game: r.state, ledger: get().ledger.concat(r.txs) });
       scheduleAutosave();
       if (r.info && !quiet) get().toast({ title: 'Готово', text: tr(r.info, game.profile), tone: 'info' });
@@ -250,7 +267,10 @@ export const useGame = create<Store>((set, get) => ({
     set({ prefs });
     void setPref('prefs', prefs);
   },
-  quit: () => set({ game: null, auto: 'off', modal: null, report: null, reports: [] }),
+  quit: () => {
+    runner.reset([]);
+    set({ game: null, auto: 'off', modal: null, report: null, reports: [] });
+  },
 }));
 
 function mergeCauses(rs: WeekReport[]) {
@@ -306,7 +326,7 @@ export function flushAutosave() {
 function leaving() {
   if (!saveTimer) return;
   const { game, ledger } = useGame.getState();
-  if (game) writeEmergency(makeSave(game, ledger, 'Автосохранение'));
+  if (game) writeEmergency(makeSave(game, ledger, 'Автосохранение', useGame.getState().forks));
   flushAutosave();
 }
 if (typeof window !== 'undefined') {

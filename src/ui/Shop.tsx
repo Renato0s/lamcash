@@ -68,8 +68,10 @@ export function Shop() {
   const mineCount = s.player.items.filter((i) => i.model).length + s.properties.filter((p) => p.kind === 'home').length;
   const items: [Sub, string][] = [['car', 'Автомобили'], ['home', 'Дома'], ['yacht', 'Яхты'], ['mine', `Моё${mineCount ? ` (${mineCount})` : ''}`]];
 
+  const setTab = useGame((x) => x.setTab);
   return (
     <>
+      <button onClick={() => setTab('more')} className="text-sm text-mute hover:text-ink min-h-[36px]">‹ Ещё</button>
       <StatusCard />
       <DreamCard onOpen={setOpenId} />
       <div className="flex flex-wrap gap-1.5">

@@ -26,6 +26,7 @@ export function More() {
   const sub = (useGame((x) => x.sub.more) ?? 'life') as Sub;
   const setSub = useGame((x) => x.setSub);
   const dev = useGame((x) => x.prefs.dev);
+  const setTab = useGame((x) => x.setTab);
   const items: [Sub, string][] = [
     ['life', 'Жизнь'],
     ['realty', 'Недвижимость'],
@@ -42,6 +43,9 @@ export function More() {
   return (
     <>
       <div className="flex flex-wrap gap-1.5">
+        <button onClick={() => setTab('shop')} className="rounded-full border border-line px-3 min-h-[36px] text-sm text-mute hover:text-ink">
+          Покупки
+        </button>
         {items.map(([k, l]) => (
           <button key={k} onClick={() => setSub('more', k)} className={cx('rounded-full border px-3 min-h-[36px] text-sm', sub === k ? 'border-acc bg-acc/10' : 'border-line text-mute hover:text-ink')}>
             {l}

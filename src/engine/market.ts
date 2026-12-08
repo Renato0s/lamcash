@@ -454,9 +454,12 @@ function stepBond(c: Ctx, b: Bond, r: Rng) {
 /** Погашенный выпуск заменяется новым с тем же сроком по текущей ставке */
 function reissue(s: GameState, old: Bond) {
   const years = Number(old.name.match(/(\d+)/)?.[1] ?? 3);
-  const tenor = old.issuer === 'gov' ? years : (s.stats['tenor_' + old.id] as number) || 3;
-  const b: Bond = { ...old, id: newId(s, 'b'), maturity: s.week + Math.round(tenor * 52), status: 'active', coupon: 0, price: old.face };
-  if (old.issuer === 'corp') s.stats['tenor_' + b.id] = tenor;
+  const tenor = old.issuer === 'gov' ? years : old.tenor ?? ((s.stats['tenor_' + old.id] as number) || 3);
+  // id выпуска зависит только от мира (неделя и место в списке), а не от счётчика игрока:
+  // иначе мир «параллельного тебя» расходился бы с настоящим
+  const idx = s.market.bonds.findIndex((x) => x.id === old.id);
+  const b: Bond = { ...old, id: `g-${s.week.toString(36)}-${idx}`, maturity: s.week + Math.round(tenor * 52), status: 'active', coupon: 0, price: old.face };
+  if (old.issuer === 'corp') b.tenor = tenor;
   b.coupon = Math.round(bondYield(s, b) * 1000) / 1000;
   b.price = bondPrice(s, b);
   s.market.bonds = s.market.bonds.map((x) => (x.id === old.id ? b : x));

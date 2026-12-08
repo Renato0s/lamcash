@@ -13,9 +13,26 @@ export function makeCtx(s: GameState): Ctx {
   return { s, txs: [], stops: new Set(), milestones: [], reval: new Map() };
 }
 
+/** Журнал созданных id: включается только на время расчёта развилок, на результат не влияет. */
+let idLog: [string, Id][] | null = null;
+
 export function newId(s: GameState, prefix: string): Id {
   s.nextId += 1;
-  return prefix + s.nextId.toString(36);
+  const id = prefix + s.nextId.toString(36);
+  if (idLog) idLog.push([prefix, id]);
+  return id;
+}
+
+/** Выполняет fn и возвращает id, которые она создала, по порядку. */
+export function recordIds<R>(fn: () => R): { out: R; ids: [string, Id][] } {
+  const saved = idLog;
+  const log: [string, Id][] = [];
+  idLog = log;
+  try {
+    return { out: fn(), ids: log };
+  } finally {
+    idLog = saved;
+  }
 }
 
 export function acc(s: GameState, id: Id): Account | undefined {

@@ -130,4 +130,17 @@ export const RU: Record<string, string> = {
   'review.warnForecast': 'Прогноз кассы показывал минус за 4 недели до закрытия', 'review.adviceReserve': 'Держите резерв на 3 месяца постоянных расходов бизнеса',
   'review.bankruptcy': 'Личное банкротство', 'review.warnDti': 'Платежи по долгам доходили до {dti}% дохода', 'review.warnCushion': 'Подушки безопасности не было',
   'review.adviceDebt': 'Не берите новый кредит, чтобы закрыть старый', 'over.finale': 'Финал: вам 85 лет', 'over.bankrupt': 'Банкротство на сложности «Хардкор»',
+  // «Параллельный ты»: развилки (что сделал ты / что сделал двойник)
+  'fork.bizOpen': 'Открыть «{what}»', 'fork.noBizOpen': 'Не открывать «{what}»',
+  'fork.bizBuy': 'Купить «{what}» за {amt}', 'fork.noBizBuy': 'Не покупать «{what}»',
+  'fork.bizSell': 'Продать «{what}»', 'fork.bizClose': 'Закрыть «{what}»', 'fork.keepBiz': 'Оставить «{what}»',
+  'fork.loan': 'Взять кредит на {amt}', 'fork.noLoan': 'Обойтись без кредита',
+  'fork.event': '{title}: {choice}',
+  'fork.buy': 'Купить {what} на {amt}', 'fork.noBuy': 'Не покупать {what}',
+  'fork.sell': 'Продать {what} на {amt}', 'fork.noSell': 'Оставить {what}',
+  'fork.shopBuy': 'Купить {what} за {amt}', 'fork.noShopBuy': 'Не покупать {what}',
+  'fork.sellItem': 'Продать {what}', 'fork.keepItem': 'Оставить {what}',
+  'fork.propBuy': 'Купить недвижимость за {amt}', 'fork.noPropBuy': 'Не покупать недвижимость',
+  'fork.propSell': 'Продать недвижимость за {amt}', 'fork.noPropSell': 'Оставить недвижимость',
+  'fork.deal': 'Вложить {amt}', 'fork.noDeal': 'Не вкладывать',
 };

@@ -1,6 +1,7 @@
 import { get, set, del } from 'idb-keyval';
 import { z } from 'zod';
 import type { GameState, Tx } from '../engine/types';
+import type { Fork } from '../engine/forks';
 import { SAVE_VERSION } from '../engine/newGame';
 
 /**
@@ -17,6 +18,8 @@ export interface SaveFile {
   week: number;
   state: GameState;
   ledger: Tx[];
+  /** «Параллельный ты»: живёт рядом с состоянием, в старых сейвах его нет */
+  forks?: Fork[];
 }
 
 export interface SlotInfo {
@@ -98,6 +101,7 @@ const fileSchema = z.object({
   week: z.number(),
   state: stateSchema,
   ledger: z.array(z.any()),
+  forks: z.array(z.any()).optional(),
 });
 
 /** Миграции: версия → функция, поднимающая состояние на одну версию */
@@ -131,7 +135,7 @@ export function migrate(f: SaveFile): SaveFile {
     v++;
   }
   if (v > SAVE_VERSION) throw new Error('Сохранение из более новой версии игры');
-  return { ...f, version: v, state: { ...(st as unknown as GameState), version: v } };
+  return { ...f, version: v, state: { ...(st as unknown as GameState), version: v }, forks: f.forks ?? [] };
 }
 
 export function parseSave(text: string): SaveFile {
@@ -146,8 +150,8 @@ export function parseSave(text: string): SaveFile {
   return migrate(r.data as unknown as SaveFile);
 }
 
-export function makeSave(state: GameState, ledger: Tx[], label: string): SaveFile {
-  return { app: 'lamcash', version: SAVE_VERSION, savedAt: new Date().toISOString(), label, week: state.week, state, ledger: ledger.slice(-1500) };
+export function makeSave(state: GameState, ledger: Tx[], label: string, forks: Fork[] = []): SaveFile {
+  return { app: 'lamcash', version: SAVE_VERSION, savedAt: new Date().toISOString(), label, week: state.week, state, ledger: ledger.slice(-1500), forks };
 }
 
 export async function writeSlot(slot: string, f: SaveFile) {

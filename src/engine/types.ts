@@ -189,6 +189,7 @@ export interface Bond {
   maturity: Week;
   price: Money;
   status: 'active' | 'defaulted' | 'matured';
+  tenor?: number; // срок перевыпуска корпоративного займа, лет
 }
 
 export interface Coin {

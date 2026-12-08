@@ -8,7 +8,8 @@ import { BOTS, runBot, type BotId, type RunResult } from './bots';
 import { checkTargets, type Stats } from './targets';
 
 const SEEDS = Number(process.env.SEEDS ?? 10);
-const BG_SEEDS = Number(process.env.BG_SEEDS ?? 6);
+// 20 партий на предысторию: на 6 медиана бизнеса шумит сильнее допуска в 30%
+const BG_SEEDS = Number(process.env.BG_SEEDS ?? 20);
 const BGS = ['student', 'seller', 'office', 'programmer'];
 /** ONLY=indexer,value — быстрый прогон части ботов (коридоры по остальным не проверяются) */
 const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(',')) : null;
